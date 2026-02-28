@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TradeX Admin Panel</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:#080b10; --bg2:#0d1119; --bg3:#111827; --card:#13192a;
+  --border:#1a2236; --green:#00e676; --green2:#00c853;
+  --red:#ff1744; --gold:#ffd740; --text:#e8eaf6;
+  --muted:#4a5568; --accent:#00e5ff; --orange:#ff6b35;
+  --purple:#7c3aed; --blue:#3b82f6;
+}
+html,body { min-height:100vh; background:var(--bg); color:var(--text); font-family:'Rajdhani',sans-serif; }
+
+/* ── LOADING ── */
+#loadingScreen { position:fixed; inset:0; background:var(--bg); z-index:999; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; }
+.ld-logo { font-family:'Orbitron',monospace; font-size:22px; font-weight:900; color:var(--accent); letter-spacing:4px; animation:glow 1.5s infinite alternate; }
+@keyframes glow { from{text-shadow:0 0 10px rgba(0,229,255,0.3)} to{text-shadow:0 0 30px rgba(0,229,255,0.8)} }
+.ld-bar { width:160px; height:3px; background:var(--border); border-radius:10px; overflow:hidden; }
+.ld-fill { height:100%; background:linear-gradient(to right,var(--accent),var(--blue)); animation:ldfill 1.5s ease-in-out infinite; }
+@keyframes ldfill { 0%{width:0%} 60%{width:100%} 100%{width:100%} }
+
+/* ── AUTH ── */
+#authScreen { position:fixed; inset:0; background:var(--bg); z-index:500; display:none; flex-direction:column; align-items:center; justify-content:center; padding:24px; }
+.auth-card { background:var(--card); border:1px solid var(--border); border-radius:20px; padding:32px 28px; width:100%; max-width:380px; }
+.auth-logo { font-family:'Orbitron',monospace; font-size:20px; font-weight:900; color:var(--accent); letter-spacing:3px; text-align:center; margin-bottom:4px; }
+.auth-sub { text-align:center; color:var(--muted); font-size:12px; letter-spacing:1px; margin-bottom:24px; }
+.auth-badge { display:inline-block; background:rgba(124,58,237,0.15); border:1px solid rgba(124,58,237,0.4); color:#a78bfa; font-size:10px; font-weight:700; padding:3px 10px; border-radius:20px; letter-spacing:1px; margin-bottom:20px; }
+.a-label { font-size:11px; color:var(--muted); letter-spacing:1px; margin-bottom:6px; display:block; }
+.a-input { width:100%; padding:12px 14px; background:var(--bg3); border:1px solid var(--border); border-radius:10px; color:var(--text); font-family:'Rajdhani',sans-serif; font-size:14px; font-weight:600; outline:none; margin-bottom:14px; transition:border 0.2s; }
+.a-input:focus { border-color:var(--accent); }
+.a-input::placeholder { color:var(--muted); }
+.a-btn { width:100%; padding:13px; border-radius:10px; border:none; cursor:pointer; font-family:'Orbitron',monospace; font-size:12px; font-weight:700; letter-spacing:2px; background:linear-gradient(135deg,var(--purple),#4f46e5); color:#fff; transition:all 0.2s; box-shadow:0 4px 16px rgba(124,58,237,0.3); }
+.a-btn:hover { box-shadow:0 6px 22px rgba(124,58,237,0.5); }
+.a-err { background:rgba(255,23,68,0.1); border:1px solid rgba(255,23,68,0.3); color:var(--red); border-radius:8px; padding:10px 14px; font-size:12px; font-weight:600; display:none; margin-bottom:12px; }
+.a-err.show { display:block; }
+
+/* ── LAYOUT ── */
+#adminApp { display:none; min-height:100vh; }
+
+/* SIDEBAR */
+.sidebar {
+  position:fixed; left:0; top:0; bottom:0; width:220px;
+  background:var(--bg2); border-right:1px solid var(--border);
+  display:flex; flex-direction:column; z-index:100;
+}
+@media(max-width:768px) {
+  .sidebar { width:100%; height:auto; position:relative; flex-direction:row; flex-wrap:wrap; border-right:none; border-bottom:1px solid var(--border); }
+  .main-content { margin-left:0 !important; }
+  .sidebar-logo { display:none; }
+  .nav-link { flex:1; padding:10px 4px !important; font-size:9px !important; gap:4px !important; flex-direction:column; }
+  .nav-link svg { margin:0 !important; }
+  .nav-link span { display:block; }
+  .sidebar-footer { display:none; }
+}
+.sidebar-logo { padding:20px 18px 16px; border-bottom:1px solid var(--border); }
+.s-logo { font-family:'Orbitron',monospace; font-size:14px; font-weight:900; color:var(--accent); letter-spacing:2px; }
+.s-badge { font-size:9px; color:var(--purple); letter-spacing:1px; font-weight:700; background:rgba(124,58,237,0.1); border:1px solid rgba(124,58,237,0.3); padding:2px 8px; border-radius:10px; display:inline-block; margin-top:4px; }
+.nav-links { flex:1; padding:12px 0; }
+.nav-link {
+  display:flex; align-items:center; gap:10px;
+  padding:11px 18px; color:var(--muted); font-size:13px; font-weight:700;
+  cursor:pointer; transition:all 0.2s; border-left:3px solid transparent;
+  letter-spacing:0.5px;
+}
+.nav-link:hover { color:var(--text); background:rgba(255,255,255,0.03); }
+.nav-link.active { color:var(--accent); border-left-color:var(--accent); background:rgba(0,229,255,0.05); }
+.nav-badge { margin-left:auto; background:var(--red); color:#fff; font-size:9px; font-weight:900; padding:2px 6px; border-radius:10px; min-width:18px; text-align:center; display:none; }
+.nav-badge.show { display:block; }
+.sidebar-footer { padding:14px 18px; border-top:1px solid var(--border); }
+.admin-user { display:flex; align-items:center; gap:8px; }
+.admin-av { width:30px; height:30px; border-radius:8px; background:linear-gradient(135deg,var(--purple),#4f46e5); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:900; color:#fff; }
+.admin-name { font-size:12px; font-weight:700; color:var(--text); }
+.admin-role { font-size:10px; color:var(--purple); }
+.logout-link { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:11px; cursor:pointer; margin-top:10px; transition:color 0.2s; }
+.logout-link:hover { color:var(--red); }
+
+/* MAIN */
+.main-content { margin-left:220px; padding:24px; min-height:100vh; }
+@media(max-width:768px) { .main-content { padding:16px; } }
+
+/* TOPBAR */
+.main-topbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; }
+.page-title { font-family:'Orbitron',monospace; font-size:16px; font-weight:700; color:var(--text); letter-spacing:1px; }
+.page-sub { font-size:12px; color:var(--muted); margin-top:2px; }
+.refresh-btn { padding:8px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg3); color:var(--muted); font-family:'Rajdhani',sans-serif; font-size:12px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:6px; transition:all 0.2s; }
+.refresh-btn:hover { border-color:var(--accent); color:var(--accent); }
+
+/* STAT CARDS */
+.stats-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px; margin-bottom:24px; }
+.stat-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; position:relative; overflow:hidden; }
+.stat-card::before { content:''; position:absolute; top:-20px; right:-20px; width:80px; height:80px; border-radius:50%; opacity:0.06; }
+.stat-card.green::before { background:var(--green); }
+.stat-card.red::before { background:var(--red); }
+.stat-card.gold::before { background:var(--gold); }
+.stat-card.blue::before { background:var(--blue); }
+.stat-card.purple::before { background:var(--purple); }
+.stat-icon { font-size:20px; margin-bottom:8px; }
+.stat-val { font-family:'Orbitron',monospace; font-size:22px; font-weight:900; line-height:1; margin-bottom:4px; }
+.stat-card.green .stat-val { color:var(--green); }
+.stat-card.red .stat-val { color:var(--red); }
+.stat-card.gold .stat-val { color:var(--gold); }
+.stat-card.blue .stat-val { color:var(--blue); }
+.stat-card.purple .stat-val { color:#a78bfa; }
+.stat-label { font-size:11px; color:var(--muted); font-weight:600; letter-spacing:0.5px; }
+
+/* SECTIONS */
+.section { display:none; }
+.section.active { display:block; }
+
+/* TABLE */
+.table-card { background:var(--card); border:1px solid var(--border); border-radius:16px; overflow:hidden; margin-bottom:20px; }
+.table-head { padding:16px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.table-head-title { font-size:14px; font-weight:700; color:var(--text); }
+.filter-tabs { display:flex; gap:4px; }
+.ftab { padding:5px 12px; border-radius:20px; font-size:11px; font-weight:700; cursor:pointer; border:1px solid var(--border); background:var(--bg3); color:var(--muted); transition:all 0.2s; }
+.ftab.active { background:rgba(0,229,255,0.1); border-color:var(--accent); color:var(--accent); }
+.table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; }
+th { padding:11px 14px; text-align:left; font-size:10px; font-weight:700; color:var(--muted); letter-spacing:1px; border-bottom:1px solid var(--border); white-space:nowrap; }
+td { padding:12px 14px; font-size:13px; border-bottom:1px solid rgba(26,34,54,0.5); vertical-align:middle; }
+tr:last-child td { border-bottom:none; }
+tr:hover td { background:rgba(255,255,255,0.02); }
+
+/* BADGES */
+.badge { display:inline-flex; align-items:center; gap:4px; padding:3px 10px; border-radius:20px; font-size:10px; font-weight:700; letter-spacing:0.5px; white-space:nowrap; }
+.badge-pending { background:rgba(255,215,64,0.1); color:var(--gold); border:1px solid rgba(255,215,64,0.25); }
+.badge-approved { background:rgba(0,230,118,0.1); color:var(--green); border:1px solid rgba(0,230,118,0.25); }
+.badge-rejected { background:rgba(255,23,68,0.1); color:var(--red); border:1px solid rgba(255,23,68,0.25); }
+
+/* ACTION BUTTONS */
+.act-btn { padding:5px 12px; border-radius:7px; border:none; font-size:11px; font-weight:700; cursor:pointer; font-family:'Rajdhani',sans-serif; transition:all 0.15s; display:inline-flex; align-items:center; gap:4px; }
+.act-approve { background:rgba(0,200,83,0.15); color:var(--green); border:1px solid rgba(0,200,83,0.3); }
+.act-approve:hover { background:var(--green2); color:#000; }
+.act-reject { background:rgba(255,23,68,0.1); color:var(--red); border:1px solid rgba(255,23,68,0.25); }
+.act-reject:hover { background:var(--red); color:#fff; }
+.act-view { background:rgba(0,229,255,0.08); color:var(--accent); border:1px solid rgba(0,229,255,0.2); }
+.act-view:hover { background:rgba(0,229,255,0.15); }
+
+/* USER TABLE */
+.user-av { width:32px; height:32px; border-radius:8px; background:linear-gradient(135deg,var(--accent),var(--blue)); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:900; color:#000; flex-shrink:0; }
+.user-cell { display:flex; align-items:center; gap:10px; }
+.user-cell-name { font-weight:700; font-size:13px; }
+.user-cell-email { font-size:11px; color:var(--muted); }
+
+/* EMPTY STATE */
+.empty-row td { text-align:center; padding:40px; color:var(--muted); font-size:13px; }
+
+/* BALANCE EDIT */
+.bal-edit-wrap { display:flex; align-items:center; gap:6px; }
+.bal-input { width:80px; padding:4px 8px; background:var(--bg3); border:1px solid var(--border); border-radius:6px; color:var(--text); font-family:'Rajdhani',sans-serif; font-size:12px; font-weight:700; outline:none; }
+.bal-input:focus { border-color:var(--gold); }
+.bal-set-btn { padding:4px 10px; border-radius:6px; border:none; background:rgba(255,215,64,0.15); color:var(--gold); font-size:10px; font-weight:700; cursor:pointer; font-family:'Rajdhani',sans-serif; border:1px solid rgba(255,215,64,0.3); }
+.bal-set-btn:hover { background:var(--gold); color:#000; }
+
+/* TOAST */
+#toast { position:fixed; bottom:24px; right:24px; z-index:9999; display:flex; flex-direction:column; gap:8px; }
+.toast-item { padding:12px 18px; border-radius:12px; font-size:13px; font-weight:700; display:flex; align-items:center; gap:10px; animation:toastIn 0.3s ease; box-shadow:0 8px 30px rgba(0,0,0,0.4); }
+@keyframes toastIn { from{opacity:0;transform:translateX(40px)} to{opacity:1;transform:translateX(0)} }
+.toast-success { background:#0d2e1a; border:1px solid var(--green); color:var(--green); }
+.toast-error { background:#2e0d0d; border:1px solid var(--red); color:var(--red); }
+.toast-info { background:#0d1e2e; border:1px solid var(--accent); color:var(--accent); }
+
+/* CONFIRM MODAL */
+#confirmModal { position:fixed; inset:0; background:rgba(8,11,16,0.9); z-index:9000; display:none; align-items:center; justify-content:center; padding:24px; }
+#confirmModal.show { display:flex; }
+.confirm-card { background:var(--card); border:1px solid var(--border); border-radius:20px; padding:28px 24px; max-width:360px; width:100%; text-align:center; }
+.confirm-icon { font-size:40px; margin-bottom:12px; }
+.confirm-title { font-family:'Orbitron',monospace; font-size:15px; font-weight:700; margin-bottom:8px; }
+.confirm-msg { font-size:13px; color:var(--muted); line-height:1.6; margin-bottom:20px; }
+.confirm-btns { display:flex; gap:10px; }
+.confirm-yes { flex:1; padding:12px; border-radius:10px; border:none; cursor:pointer; font-family:'Orbitron',monospace; font-size:12px; font-weight:700; }
+.confirm-yes.approve { background:var(--green2); color:#000; }
+.confirm-yes.reject { background:var(--red); color:#fff; }
+.confirm-no { flex:1; padding:12px; border-radius:10px; border:1px solid var(--border); background:transparent; color:var(--muted); cursor:pointer; font-family:'Rajdhani',sans-serif; font-size:13px; font-weight:700; }
+
+/* SEARCH */
+.search-bar { padding:8px 14px; background:var(--bg3); border:1px solid var(--border); border-radius:10px; color:var(--text); font-family:'Rajdhani',sans-serif; font-size:13px; outline:none; width:200px; }
+.search-bar:focus { border-color:var(--accent); }
+.search-bar::placeholder { color:var(--muted); }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width:4px; height:4px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:10px; }
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loadingScreen">
+  <div class="ld-logo">TRADEX</div>
+  <div class="ld-bar"><div class="ld-fill"></div></div>
+  <div style="font-size:11px;color:var(--muted);letter-spacing:1px">ADMIN PANEL LOADING...</div>
+</div>
+
+<!-- AUTH -->
+<div id="authScreen">
+  <div class="auth-card">
+    <div class="auth-logo">TRADEX</div>
+    <div class="auth-sub">ADMIN PANEL</div>
+    <div style="text-align:center;margin-bottom:20px"><span class="auth-badge">🔐 RESTRICTED ACCESS</span></div>
+    <div class="a-err" id="aErr"></div>
+    <label class="a-label">ADMIN EMAIL</label>
+    <input class="a-input" id="aEmail" type="email" placeholder="admin@tradex.com">
+    <label class="a-label">PASSWORD</label>
+    <input class="a-input" id="aPass" type="password" placeholder="••••••••">
+    <button class="a-btn" onclick="adminLogin()">LOGIN TO ADMIN</button>
+  </div>
+</div>
+
+<!-- ADMIN APP -->
+<div id="adminApp">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-logo">
+      <div class="s-logo">TRADEX</div>
+      <div class="s-badge">ADMIN PANEL</div>
+    </div>
+    <div class="nav-links">
+      <div class="nav-link active" onclick="showSection('dashboard',this)">
+        <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+        <span>Dashboard</span>
+      </div>
+      <div class="nav-link" onclick="showSection('deposits',this)">
+        <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        <span>Deposits</span>
+        <span class="nav-badge" id="depBadge">0</span>
+      </div>
+      <div class="nav-link" onclick="showSection('withdrawals',this)">
+        <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z"/></svg>
+        <span>Withdrawals</span>
+        <span class="nav-badge" id="witBadge">0</span>
+      </div>
+      <div class="nav-link" onclick="showSection('users',this)">
+        <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+        <span>Users</span>
+      </div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="admin-user">
+        <div class="admin-av" id="adminAv">A</div>
+        <div>
+          <div class="admin-name" id="adminNameDisplay">Admin</div>
+          <div class="admin-role">SUPER ADMIN</div>
+        </div>
+      </div>
+      <div class="logout-link" onclick="adminLogout()">
+        <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
+        Logout
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main-content">
+
+    <!-- TOPBAR -->
+    <div class="main-topbar">
+      <div>
+        <div class="page-title" id="pageTitle">DASHBOARD</div>
+        <div class="page-sub" id="pageSub">Welcome back, Admin</div>
+      </div>
+      <button class="refresh-btn" onclick="refreshAll()">
+        <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+        Refresh
+      </button>
+    </div>
+
+    <!-- ── DASHBOARD ── -->
+    <div class="section active" id="sec-dashboard">
+      <div class="stats-grid">
+        <div class="stat-card green">
+          <div class="stat-icon">👥</div>
+          <div class="stat-val" id="statUsers">0</div>
+          <div class="stat-label">TOTAL USERS</div>
+        </div>
+        <div class="stat-card gold">
+          <div class="stat-icon">⬇️</div>
+          <div class="stat-val" id="statDepTotal">₹0</div>
+          <div class="stat-label">TOTAL DEPOSITS</div>
+        </div>
+        <div class="stat-card red">
+          <div class="stat-icon">⬆️</div>
+          <div class="stat-val" id="statWitTotal">₹0</div>
+          <div class="stat-label">TOTAL WITHDRAWALS</div>
+        </div>
+        <div class="stat-card blue">
+          <div class="stat-icon">⏳</div>
+          <div class="stat-val" id="statPendDep">0</div>
+          <div class="stat-label">PENDING DEPOSITS</div>
+        </div>
+        <div class="stat-card purple">
+          <div class="stat-icon">🔄</div>
+          <div class="stat-val" id="statPendWit">0</div>
+          <div class="stat-label">PENDING WITHDRAWALS</div>
+        </div>
+      </div>
+
+      <!-- Recent Activity -->
+      <div class="table-card">
+        <div class="table-head">
+          <div class="table-head-title">Recent Deposit Requests</div>
+          <button class="ftab active" onclick="showSection('deposits',document.querySelector('.nav-link:nth-child(2)'))">View All →</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>USER</th><th>UTR / PAYMENT ID</th><th>AMOUNT</th><th>TIME</th><th>STATUS</th><th>ACTION</th>
+            </tr></thead>
+            <tbody id="recentDepTable"><tr class="empty-row"><td colspan="6">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── DEPOSITS ── -->
+    <div class="section" id="sec-deposits">
+      <div class="table-card">
+        <div class="table-head">
+          <div class="table-head-title">All Deposit Requests</div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <input class="search-bar" placeholder="Search UTR / Email..." oninput="filterDeposits(this.value)" id="depSearch">
+            <div class="filter-tabs">
+              <div class="ftab active" onclick="setDepFilter('all',this)">All</div>
+              <div class="ftab" onclick="setDepFilter('pending',this)">Pending</div>
+              <div class="ftab" onclick="setDepFilter('approved',this)">Approved</div>
+              <div class="ftab" onclick="setDepFilter('rejected',this)">Rejected</div>
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>USER</th><th>UTR / PAYMENT ID</th><th>AMOUNT</th><th>DATE & TIME</th><th>STATUS</th><th>ACTIONS</th>
+            </tr></thead>
+            <tbody id="depTable"><tr class="empty-row"><td colspan="6">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── WITHDRAWALS ── -->
+    <div class="section" id="sec-withdrawals">
+      <div class="table-card">
+        <div class="table-head">
+          <div class="table-head-title">All Withdrawal Requests</div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <input class="search-bar" placeholder="Search email / UPI..." oninput="filterWithdrawals(this.value)" id="witSearch">
+            <div class="filter-tabs">
+              <div class="ftab active" onclick="setWitFilter('all',this)">All</div>
+              <div class="ftab" onclick="setWitFilter('pending',this)">Pending</div>
+              <div class="ftab" onclick="setWitFilter('approved',this)">Approved</div>
+              <div class="ftab" onclick="setWitFilter('rejected',this)">Rejected</div>
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>USER</th><th>METHOD</th><th>DETAILS</th><th>AMOUNT</th><th>DATE</th><th>STATUS</th><th>ACTIONS</th>
+            </tr></thead>
+            <tbody id="witTable"><tr class="empty-row"><td colspan="7">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── USERS ── -->
+    <div class="section" id="sec-users">
+      <div class="table-card">
+        <div class="table-head">
+          <div class="table-head-title">All Users</div>
+          <input class="search-bar" placeholder="Search name / email..." oninput="filterUsers(this.value)" id="userSearch">
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>USER</th><th>EMAIL</th><th>BALANCE (₹)</th><th>JOINED</th><th>ADJUST BALANCE</th>
+            </tr></thead>
+            <tbody id="userTable"><tr class="empty-row"><td colspan="5">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main-content -->
+</div><!-- /adminApp -->
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- CONFIRM MODAL -->
+<div id="confirmModal">
+  <div class="confirm-card">
+    <div class="confirm-icon" id="cfIcon">⚠️</div>
+    <div class="confirm-title" id="cfTitle">Confirm Action</div>
+    <div class="confirm-msg" id="cfMsg">Are you sure?</div>
+    <div class="confirm-btns">
+      <button class="confirm-no" onclick="closeConfirm()">Cancel</button>
+      <button class="confirm-yes" id="cfYes" onclick="">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getDatabase, ref, onValue, update, get } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const app = initializeApp({
+  apiKey:"AIzaSyCHZ4_PhE2gbJBDzipArubqJpHW88Alw5o",
+  authDomain:"tournament-62f77.firebaseapp.com",
+  databaseURL:"https://tournament-62f77-default-rtdb.firebaseio.com",
+  projectId:"tournament-62f77",
+  storageBucket:"tournament-62f77.firebasestorage.app",
+  messagingSenderId:"59905181993",
+  appId:"1:59905181993:web:8ad4f721ac50c09c478f38"
+});
+
+const auth = getAuth(app);
+const db = getDatabase(app);
+
+window._auth = auth; window._db = db;
+window._signIn = (e,p) => signInWithEmailAndPassword(auth,e,p);
+window._signOut = () => signOut(auth);
+window._dbRef = ref; window._dbOnValue = onValue;
+window._dbUpdate = update; window._dbGet = get;
+
+// ADMIN EMAIL — change this to your admin email
+const ADMIN_EMAIL = 'rajeshjani121@gmail.com';
+
+onAuthStateChanged(auth, user => {
+  document.getElementById('loadingScreen').style.display = 'none';
+  if(user && user.email === ADMIN_EMAIL) {
+    document.getElementById('adminApp').style.display = 'block';
+    document.getElementById('adminAv').textContent = user.email[0].toUpperCase();
+    document.getElementById('adminNameDisplay').textContent = user.displayName || 'Admin';
+    window.initAdmin();
+  } else if(user) {
+    signOut(auth);
+    document.getElementById('authScreen').style.display = 'flex';
+    document.getElementById('aErr').textContent = 'Access denied. Admin only.';
+    document.getElementById('aErr').classList.add('show');
+  } else {
+    document.getElementById('authScreen').style.display = 'flex';
+  }
+});
+</script>
+
+<script>
+// ── STATE ──
+let allDeposits=[], allWithdrawals=[], allUsers={};
+let depFilter='all', witFilter='all';
+
+// ── AUTH ──
+async function adminLogin() {
+  const email=document.getElementById('aEmail').value.trim();
+  const pass=document.getElementById('aPass').value;
+  if(!email||!pass){showErr('Fill all fields');return;}
+  try{ await window._signIn(email,pass); }
+  catch(e){ showErr({
+    'auth/invalid-credential':'Wrong email or password',
+    'auth/user-not-found':'Admin not found',
+    'auth/wrong-password':'Wrong password',
+    'auth/invalid-email':'Invalid email'
+  }[e.code]||e.message); }
+}
+function showErr(msg){const e=document.getElementById('aErr');e.textContent=msg;e.classList.add('show');}
+async function adminLogout(){ await window._signOut(); location.reload(); }
+window.adminLogin=adminLogin; window.adminLogout=adminLogout;
+
+// ── INIT ──
+window.initAdmin = function() {
+  loadDeposits();
+  loadWithdrawals();
+  loadUsers();
+};
+
+// ── SECTIONS ──
+function showSection(name, el) {
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(n=>n.classList.remove('active'));
+  document.getElementById('sec-'+name).classList.add('active');
+  if(el) el.classList.add('active');
+  const titles={dashboard:['DASHBOARD','Overview & Analytics'],deposits:['DEPOSITS','Manage deposit requests'],withdrawals:['WITHDRAWALS','Manage withdrawal requests'],users:['USERS','Manage all users']};
+  document.getElementById('pageTitle').textContent=titles[name][0];
+  document.getElementById('pageSub').textContent=titles[name][1];
+}
+window.showSection=showSection;
+
+// ── LOAD DEPOSITS ──
+function loadDeposits(){
+  const r=window._dbRef(window._db,'deposit_requests');
+  window._dbOnValue(r, snap=>{
+    allDeposits=[];
+    if(snap.exists()){
+      snap.forEach(c=>{allDeposits.push({id:c.key,...c.val()});});
+      allDeposits.sort((a,b)=>b.timestamp-a.timestamp);
+    }
+    renderDeposits();
+    updateDashboard();
+  });
+}
+
+function renderDeposits(filter, search){
+  filter=filter||depFilter; search=search||document.getElementById('depSearch')?.value||'';
+  let data=allDeposits;
+  if(filter!=='all') data=data.filter(d=>d.status===filter);
+  if(search) data=data.filter(d=>(d.utr||'').toLowerCase().includes(search.toLowerCase())||(d.email||'').toLowerCase().includes(search.toLowerCase())||(d.name||'').toLowerCase().includes(search.toLowerCase()));
+  const pending=allDeposits.filter(d=>d.status==='pending'||!d.status).length;
+  const badge=document.getElementById('depBadge');badge.textContent=pending;badge.classList.toggle('show',pending>0);
+  document.getElementById('statPendDep').textContent=pending;
+  const tbody=document.getElementById('depTable');
+  if(!data.length){tbody.innerHTML='<tr class="empty-row"><td colspan="6">No deposit requests found</td></tr>';return;}
+  tbody.innerHTML=data.map(d=>depRow(d)).join('');
+  // Recent 5 for dashboard
+  const rBody=document.getElementById('recentDepTable');
+  if(rBody){
+    const recent=allDeposits.slice(0,5);
+    rBody.innerHTML=recent.length?recent.map(d=>depRow(d)).join(''):'<tr class="empty-row"><td colspan="6">No deposits yet</td></tr>';
+  }
+}
+
+function depRow(d){
+  const st=d.status||'pending';
+  const dt=d.timestamp?new Date(d.timestamp).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+  const actions=st==='pending'?`
+    <button class="act-btn act-approve" onclick="confirmAction('approve-dep','${d.id}','${d.uid}',${d.amount},'${d.name}')">✓ Approve</button>
+    <button class="act-btn act-reject" onclick="confirmAction('reject-dep','${d.id}','${d.uid}',${d.amount},'${d.name}')">✗ Reject</button>
+  `:`<span style="color:var(--muted);font-size:11px">Done</span>`;
+  return`<tr>
+    <td><div class="user-cell"><div class="user-av">${(d.name||'U')[0].toUpperCase()}</div><div><div class="user-cell-name">${d.name||'Unknown'}</div><div class="user-cell-email">${d.email||''}</div></div></div></td>
+    <td><code style="font-size:11px;color:var(--accent);background:rgba(0,229,255,0.05);padding:3px 8px;border-radius:4px">${d.utr||'—'}</code></td>
+    <td><strong style="color:var(--gold);font-family:'Orbitron',monospace">₹${d.amount}</strong></td>
+    <td style="color:var(--muted);font-size:11px">${dt}</td>
+    <td><span class="badge badge-${st}">● ${st.toUpperCase()}</span></td>
+    <td><div style="display:flex;gap:6px;flex-wrap:wrap">${actions}</div></td>
+  </tr>`;
+}
+
+// ── LOAD WITHDRAWALS ──
+function loadWithdrawals(){
+  const r=window._dbRef(window._db,'withdrawal_requests');
+  window._dbOnValue(r, snap=>{
+    allWithdrawals=[];
+    if(snap.exists()){snap.forEach(c=>{allWithdrawals.push({id:c.key,...c.val()});});allWithdrawals.sort((a,b)=>b.timestamp-a.timestamp);}
+    renderWithdrawals();
+    updateDashboard();
+  });
+}
+
+function renderWithdrawals(filter, search){
+  filter=filter||witFilter; search=search||document.getElementById('witSearch')?.value||'';
+  let data=allWithdrawals;
+  if(filter!=='all') data=data.filter(d=>d.status===filter);
+  if(search) data=data.filter(d=>(d.email||'').toLowerCase().includes(search.toLowerCase())||(d.upiId||d.accountName||'').toLowerCase().includes(search.toLowerCase())||(d.name||'').toLowerCase().includes(search.toLowerCase()));
+  const pending=allWithdrawals.filter(d=>d.status==='pending'||!d.status).length;
+  const badge=document.getElementById('witBadge');badge.textContent=pending;badge.classList.toggle('show',pending>0);
+  document.getElementById('statPendWit').textContent=pending;
+  const tbody=document.getElementById('witTable');
+  if(!data.length){tbody.innerHTML='<tr class="empty-row"><td colspan="7">No withdrawal requests found</td></tr>';return;}
+  tbody.innerHTML=data.map(w=>witRow(w)).join('');
+}
+
+function witRow(w){
+  const st=w.status||'pending';
+  const dt=w.timestamp?new Date(w.timestamp).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+  const details=w.method==='upi'||w.method==='paytm'?(w.upiId||'—'):`${w.accountName||''} | ${w.accountNumber||''} | ${w.ifsc||''}`;
+  const actions=st==='pending'?`
+    <button class="act-btn act-approve" onclick="confirmAction('approve-wit','${w.id}','${w.uid}',${w.amount},'${w.name}')">✓ Approve</button>
+    <button class="act-btn act-reject" onclick="confirmAction('reject-wit','${w.id}','${w.uid}',${w.amount},'${w.name}')">✗ Reject</button>
+  `:`<span style="color:var(--muted);font-size:11px">Done</span>`;
+  return`<tr>
+    <td><div class="user-cell"><div class="user-av">${(w.name||'U')[0].toUpperCase()}</div><div><div class="user-cell-name">${w.name||'Unknown'}</div><div class="user-cell-email">${w.email||''}</div></div></div></td>
+    <td><span class="badge badge-pending" style="background:rgba(68,138,255,0.1);color:var(--blue);border-color:rgba(68,138,255,0.25)">${(w.method||'—').toUpperCase()}</span></td>
+    <td style="font-size:11px;color:var(--muted);max-width:160px;overflow:hidden;text-overflow:ellipsis">${details}</td>
+    <td><strong style="color:var(--red);font-family:'Orbitron',monospace">₹${w.amount}</strong></td>
+    <td style="color:var(--muted);font-size:11px">${dt}</td>
+    <td><span class="badge badge-${st}">● ${st.toUpperCase()}</span></td>
+    <td><div style="display:flex;gap:6px;flex-wrap:wrap">${actions}</div></td>
+  </tr>`;
+}
+
+// ── LOAD USERS ──
+function loadUsers(){
+  const r=window._dbRef(window._db,'users');
+  window._dbOnValue(r, snap=>{
+    allUsers={};
+    if(snap.exists()) snap.forEach(c=>{allUsers[c.key]={id:c.key,...c.val()};});
+    renderUsers();
+    updateDashboard();
+  });
+}
+
+function renderUsers(search){
+  search=search||document.getElementById('userSearch')?.value||'';
+  let data=Object.values(allUsers);
+  if(search) data=data.filter(u=>(u.name||'').toLowerCase().includes(search.toLowerCase())||(u.email||'').toLowerCase().includes(search.toLowerCase()));
+  document.getElementById('statUsers').textContent=Object.keys(allUsers).length;
+  const tbody=document.getElementById('userTable');
+  if(!data.length){tbody.innerHTML='<tr class="empty-row"><td colspan="5">No users found</td></tr>';return;}
+  tbody.innerHTML=data.map(u=>`<tr>
+    <td><div class="user-cell"><div class="user-av">${(u.name||u.email||'U')[0].toUpperCase()}</div><div><div class="user-cell-name">${u.name||'Unknown'}</div></div></div></td>
+    <td style="color:var(--muted);font-size:12px">${u.email||'—'}</td>
+    <td><strong style="color:var(--gold);font-family:'Orbitron',monospace">₹${(u.balance||0).toFixed(2)}</strong></td>
+    <td style="color:var(--muted);font-size:11px">${u.createdAt?new Date(u.createdAt).toLocaleDateString('en-IN'):'—'}</td>
+    <td>
+      <div class="bal-edit-wrap">
+        <input class="bal-input" id="balinput-${u.id}" type="number" placeholder="₹" value="${u.balance||0}">
+        <button class="bal-set-btn" onclick="setUserBalance('${u.id}','${u.name||'User'}')">SET</button>
+      </div>
+    </td>
+  </tr>`).join('');
+}
+
+async function setUserBalance(uid, name){
+  const val=parseFloat(document.getElementById('balinput-'+uid).value);
+  if(isNaN(val)||val<0){toast('Invalid amount','error');return;}
+  try{
+    await window._dbUpdate(window._dbRef(window._db,`users/${uid}`),{balance:val});
+    toast(`✅ Balance set to ₹${val} for ${name}`,'success');
+  }catch(e){toast('Failed: '+e.message,'error');}
+}
+window.setUserBalance=setUserBalance;
+
+// ── DASHBOARD STATS ──
+function updateDashboard(){
+  const approvedDep=allDeposits.filter(d=>d.status==='approved');
+  const approvedWit=allWithdrawals.filter(w=>w.status==='approved');
+  const totalDep=approvedDep.reduce((s,d)=>s+(d.amount||0),0);
+  const totalWit=approvedWit.reduce((s,w)=>s+(w.amount||0),0);
+  document.getElementById('statDepTotal').textContent='₹'+totalDep.toLocaleString('en-IN');
+  document.getElementById('statWitTotal').textContent='₹'+totalWit.toLocaleString('en-IN');
+  // recent dep table on dashboard
+  const rBody=document.getElementById('recentDepTable');
+  if(rBody){const recent=allDeposits.slice(0,5);rBody.innerHTML=recent.length?recent.map(d=>depRow(d)).join(''):'<tr class="empty-row"><td colspan="6">No deposits yet</td></tr>';}
+}
+
+// ── CONFIRM ACTION ──
+let pendingAction=null;
+function confirmAction(type, id, uid, amount, name){
+  pendingAction={type,id,uid,amount,name};
+  const isApprove=type.startsWith('approve');
+  const isDep=type.endsWith('dep');
+  document.getElementById('cfIcon').textContent=isApprove?'✅':'❌';
+  document.getElementById('cfTitle').textContent=isApprove?'APPROVE REQUEST':'REJECT REQUEST';
+  document.getElementById('cfMsg').textContent=`${isApprove?'Approve':'Reject'} ${isDep?'deposit':'withdrawal'} of ₹${amount} for ${name}?${isApprove&&isDep?'\n\nThis will credit ₹'+amount+' to their wallet.':isApprove&&!isDep?'\n\nThis will deduct ₹'+amount+' from their wallet.':''}`;
+  const btn=document.getElementById('cfYes');btn.className=`confirm-yes ${isApprove?'approve':'reject'}`;btn.textContent=isApprove?'✅ Approve':'❌ Reject';
+  document.getElementById('confirmModal').classList.add('show');
+}
+window.confirmAction=confirmAction;
+
+async function executeAction(){
+  closeConfirm();
+  const {type,id,uid,amount}=pendingAction;
+  try{
+    if(type==='approve-dep'){
+      // Update deposit status
+      await window._dbUpdate(window._dbRef(window._db,`deposit_requests/${id}`),{status:'approved'});
+      // Also update in user's transactions
+      // Credit user balance
+      const snap=await window._dbGet(window._dbRef(window._db,`users/${uid}/balance`));
+      const curBal=snap.val()||0;
+      await window._dbUpdate(window._dbRef(window._db,`users/${uid}`),{balance:parseFloat((curBal+amount).toFixed(2))});
+      // Update user tx status
+      const txSnap=await window._dbGet(window._dbRef(window._db,`users/${uid}/transactions`));
+      if(txSnap.exists()){txSnap.forEach(c=>{if((c.val().utr&&allDeposits.find(d=>d.id===id)?.utr===c.val().utr)||c.val().timestamp===allDeposits.find(d=>d.id===id)?.timestamp){window._dbUpdate(window._dbRef(window._db,`users/${uid}/transactions/${c.key}`),{status:'approved'});}});}
+      toast(`✅ Deposit of ₹${amount} approved! Balance credited.`,'success');
+    } else if(type==='reject-dep'){
+      await window._dbUpdate(window._dbRef(window._db,`deposit_requests/${id}`),{status:'rejected'});
+      const txSnap=await window._dbGet(window._dbRef(window._db,`users/${uid}/transactions`));
+      if(txSnap.exists()){txSnap.forEach(c=>{if(c.val().timestamp===allDeposits.find(d=>d.id===id)?.timestamp){window._dbUpdate(window._dbRef(window._db,`users/${uid}/transactions/${c.key}`),{status:'rejected'});}});}
+      toast(`❌ Deposit rejected.`,'error');
+    } else if(type==='approve-wit'){
+      await window._dbUpdate(window._dbRef(window._db,`withdrawal_requests/${id}`),{status:'approved'});
+      // Deduct from user balance
+      const snap=await window._dbGet(window._dbRef(window._db,`users/${uid}/balance`));
+      const curBal=snap.val()||0;
+      const newBal=Math.max(0,parseFloat((curBal-amount).toFixed(2)));
+      await window._dbUpdate(window._dbRef(window._db,`users/${uid}`),{balance:newBal});
+      const txSnap=await window._dbGet(window._dbRef(window._db,`users/${uid}/transactions`));
+      if(txSnap.exists()){txSnap.forEach(c=>{if(c.val().timestamp===allWithdrawals.find(w=>w.id===id)?.timestamp){window._dbUpdate(window._dbRef(window._db,`users/${uid}/transactions/${c.key}`),{status:'approved'});}});}
+      toast(`✅ Withdrawal of ₹${amount} approved!`,'success');
+    } else if(type==='reject-wit'){
+      await window._dbUpdate(window._dbRef(window._db,`withdrawal_requests/${id}`),{status:'rejected'});
+      // Refund balance on rejection
+      const snap=await window._dbGet(window._dbRef(window._db,`users/${uid}/balance`));
+      const curBal=snap.val()||0;
+      await window._dbUpdate(window._dbRef(window._db,`users/${uid}`),{balance:parseFloat((curBal+amount).toFixed(2))});
+      const txSnap=await window._dbGet(window._dbRef(window._db,`users/${uid}/transactions`));
+      if(txSnap.exists()){txSnap.forEach(c=>{if(c.val().timestamp===allWithdrawals.find(w=>w.id===id)?.timestamp){window._dbUpdate(window._dbRef(window._db,`users/${uid}/transactions/${c.key}`),{status:'rejected'});}});}
+      toast(`❌ Withdrawal rejected. Amount refunded to user.`,'error');
+    }
+  }catch(e){toast('Error: '+e.message,'error');}
+}
+
+function closeConfirm(){document.getElementById('confirmModal').classList.remove('show');}
+window.closeConfirm=closeConfirm;
+document.getElementById('cfYes').addEventListener('click', executeAction);
+
+// ── FILTERS ──
+function setDepFilter(f,el){depFilter=f;document.querySelectorAll('#sec-deposits .ftab').forEach(t=>t.classList.remove('active'));el.classList.add('active');renderDeposits(f);}
+function setWitFilter(f,el){witFilter=f;document.querySelectorAll('#sec-withdrawals .ftab').forEach(t=>t.classList.remove('active'));el.classList.add('active');renderWithdrawals(f);}
+function filterDeposits(v){renderDeposits(depFilter,v);}
+function filterWithdrawals(v){renderWithdrawals(witFilter,v);}
+function filterUsers(v){renderUsers(v);}
+window.setDepFilter=setDepFilter; window.setWitFilter=setWitFilter;
+window.filterDeposits=filterDeposits; window.filterWithdrawals=filterWithdrawals; window.filterUsers=filterUsers;
+
+// ── REFRESH ──
+function refreshAll(){loadDeposits();loadWithdrawals();loadUsers();toast('🔄 Data refreshed','info');}
+window.refreshAll=refreshAll;
+
+// ── TOAST ──
+function toast(msg,type='success'){
+  const t=document.getElementById('toast');
+  const el=document.createElement('div');
+  el.className=`toast-item toast-${type}`;
+  el.innerHTML=msg;
+  t.appendChild(el);
+  setTimeout(()=>el.remove(),3500);
+}
+</script>
+</body>
+</html>
